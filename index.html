@@ -1,0 +1,291 @@
+```html
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alinda Booking System</title>
+    <!-- โหลด Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- โหลดฟอนต์ภาษาไทยสวยๆ (Prompt & Inter) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- โหลด Font Awesome สำหรับไอคอน -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        alinda: {
+                            50: '#fff1f2',
+                            100: '#ffe4e6',
+                            200: '#fecdd3',
+                            300: '#fda4af',
+                            400: '#fb7185',
+                            500: '#f43f5e',
+                            600: '#e11d48',
+                            700: '#be123c',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #fff5f7 0%, #ffe4e6 50%, #fce7f3 100%);
+            min-height: 100vh;
+        }
+        /* ซ่อน scrollbar แต่ยังเลื่อนได้ */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="text-slate-700 antialiased selection:bg-alinda-200 selection:text-alinda-700">
+
+    <!-- ==================== แจ้งเตือนแบบ Toast ==================== -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-[90vw] sm:max-w-sm"></div>
+
+    <!-- ==================== หน้าคัดกรองก่อนเข้าเว็บ (Approval-Gated) ==================== -->
+    <div id="gate-screen" class="min-h-screen flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white/95 backdrop-blur-md rounded-3xl shadow-xl border border-alinda-100 p-6 sm:p-8">
+            <div class="flex flex-col items-center text-center mb-6">
+                <img id="gate-logo" src="https://placehold.co/120x120/ffe4e6/e11d48?text=Alinda" alt="Alinda Logo"
+                     onerror="this.src='https://placehold.co/120x120/ffe4e6/e11d48?text=Alinda'"
+                     class="w-20 h-20 rounded-2xl object-cover shadow-md border-2 border-alinda-200 mb-3 bg-alinda-50">
+                <h1 class="text-2xl font-bold text-alinda-600">Alinda Booking System</h1>
+                <p class="text-sm text-slate-500 mt-1">ระบบจองคิว 3 สาขา · วิคตอเรีย · เสนานิคม · พัทยา</p>
+            </div>
+
+            <!-- ฟอร์มขอเข้าใช้งานสำหรับพนักงาน -->
+            <div id="staff-request-box">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">ชื่อ-ชื่อเล่นพนักงาน</label>
+                        <input id="req-name" type="text" placeholder="เช่น น้องมายด์, ช่างแอน"
+                               class="w-full px-4 py-3 rounded-xl border border-alinda-200 focus:outline-none focus:ring-2 focus:ring-alinda-400 bg-alinda-50/40 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">สาขาที่ประจำ</label>
+                        <select id="req-branch" class="w-full px-4 py-3 rounded-xl border border-alinda-200 focus:outline-none focus:ring-2 focus:ring-alinda-400 bg-alinda-50/40 text-sm">
+                            <option value="วิคตอเรีย">วิคตอเรีย</option>
+                            <option value="เสนานิคม">เสนานิคม</option>
+                            <option value="พัทยา">พัทยา</option>
+                        </select>
+                    </div>
+                    <button onclick="submitAccessRequest()" class="w-full py-3 rounded-xl bg-alinda-500 hover:bg-alinda-600 text-white font-medium shadow-md shadow-alinda-200 transition active:scale-[0.99] flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-paper-plane"></i> ส่งคำขอเข้าใช้งาน
+                    </button>
+                </div>
+
+                <!-- สถานะรออนุมัติ -->
+                <div id="pending-status" class="hidden mt-5 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-sm text-center">
+                    <i class="fa-solid fa-clock fa-spin mb-1 text-lg text-amber-500"></i>
+                    <p class="font-medium">กำลังรอโฮส (ผู้ดูแลระบบ) กดอนุมัติ</p>
+                    <p class="text-xs text-amber-600 mt-1" id="pending-info"></p>
+                    <button onclick="checkMyApprovalStatus()" class="mt-3 text-xs underline font-medium text-amber-700">กดเพื่อตรวจสอบสถานะอีกครั้ง</button>
+                </div>
+
+                <div class="relative my-6">
+                    <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-alinda-200"></div></div>
+                    <div class="relative flex justify-center text-xs"><span class="px-3 bg-white text-slate-400 rounded-full">สำหรับโฮส / ผู้ดูแลระบบ</span></div>
+                </div>
+
+                <button onclick="toggleHostLoginInGate()" class="w-full py-2.5 rounded-xl border-2 border-alinda-200 text-alinda-600 hover:bg-alinda-50 font-medium transition flex items-center justify-center gap-2 text-sm">
+                    <i class="fa-solid fa-shield-halved"></i> เข้าสู่ระบบโฮส (PIN)
+                </button>
+            </div>
+
+            <!-- ฟอร์มกรอก PIN สำหรับโฮส -->
+            <div id="host-login-box" class="hidden space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">กรอกรหัส PIN โฮส (ค่าเริ่มต้น: 2569)</label>
+                    <input id="gate-host-pin" type="password" inputmode="numeric" placeholder="••••"
+                           onkeydown="if(event.key==='Enter') loginAsHostFromGate()"
+                           class="w-full px-4 py-3 text-center tracking-widest text-lg rounded-xl border border-alinda-200 focus:outline-none focus:ring-2 focus:ring-alinda-400 bg-alinda-50/40">
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="toggleHostLoginInGate()" class="w-1/3 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium transition text-sm">กลับ</button>
+                    <button onclick="loginAsHostFromGate()" class="w-2/3 py-3 rounded-xl bg-alinda-500 hover:bg-alinda-600 text-white font-medium shadow-md shadow-alinda-200 transition text-sm">เข้าสู่ระบบโฮส</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== หน้าจอหลักของระบบ (Main App) ==================== -->
+    <div id="main-app" class="hidden min-h-screen pb-24">
+        <!-- แถบด้านบน (Header) -->
+        <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-alinda-100 shadow-sm">
+            <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <img id="app-logo" src="https://placehold.co/120x120/ffe4e6/e11d48?text=Alinda" alt="Logo"
+                         onerror="this.src='https://placehold.co/120x120/ffe4e6/e11d48?text=Alinda'"
+                         class="w-10 h-10 rounded-xl object-cover border border-alinda-200 bg-alinda-50 shrink-0">
+                    <div class="min-w-0">
+                        <h1 class="font-bold text-alinda-600 text-base sm:text-lg leading-tight truncate">Alinda Booking</h1>
+                        <p id="current-user-badge" class="text-xs text-slate-500 truncate flex items-center gap-1"></p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                    <button onclick="openHostPanelModal()" class="relative px-3 py-2 rounded-xl bg-alinda-50 hover:bg-alinda-100 text-alinda-600 text-xs sm:text-sm font-medium transition flex items-center gap-1.5 border border-alinda-200">
+                        <i class="fa-solid fa-crown"></i>
+                        <span class="hidden sm:inline" id="host-btn-text">โหมดโฮส</span>
+                        <span id="pending-count-badge" class="hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow">0</span>
+                    </button>
+                    <button onclick="logout()" title="ออกจากระบบ" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main class="max-w-5xl mx-auto px-4 pt-4 space-y-5">
+            <!-- แถบแจ้งเตือนโหมดการเก็บข้อมูล -->
+            <div id="storage-mode-banner" class="text-xs px-3 py-2 rounded-xl bg-white/80 border border-alinda-100 text-slate-500 flex items-center justify-between flex-wrap gap-2">
+                <span><i class="fa-solid fa-hard-drive text-alinda-400 mr-1.5"></i> โหมดสำรองในเครื่อง (localStorage)</span>
+                <span class="font-medium text-alinda-600" id="active-year-label">ปี 2026</span>
+            </div>
+
+            <!-- เลือกสาขา (3 สาขา) -->
+            <div class="bg-white/90 rounded-2xl p-1.5 shadow-sm border border-alinda-100 grid grid-cols-3 gap-1.5">
+                <button onclick="selectBranch('วิคตอเรีย')" data-branch="วิคตอเรีย" class="branch-tab py-2.5 px-2 rounded-xl text-xs sm:text-sm font-medium transition">วิคตอเรีย</button>
+                <button onclick="selectBranch('เสนานิคม')" data-branch="เสนานิคม" class="branch-tab py-2.5 px-2 rounded-xl text-xs sm:text-sm font-medium transition">เสนานิคม</button>
+                <button onclick="selectBranch('พัทยา')" data-branch="พัทยา" class="branch-tab py-2.5 px-2 rounded-xl text-xs sm:text-sm font-medium transition">พัทยา</button>
+            </div>
+
+            <!-- ภาพรวมสาขา (KPI Cards) -->
+            <section class="grid grid-cols-3 gap-2.5 sm:gap-4">
+                <div class="bg-white/95 rounded-2xl p-3 sm:p-4 border border-alinda-100 shadow-sm">
+                    <p class="text-[11px] sm:text-xs text-slate-500 mb-1">ยอดจองทั้งหมด</p>
+                    <p class="text-lg sm:text-2xl font-bold text-slate-800"><span id="stat-count">0</span> <span class="text-xs font-normal text-slate-400">คิว</span></p>
+                </div>
+                <div class="bg-white/95 rounded-2xl p-3 sm:p-4 border border-alinda-100 shadow-sm">
+                    <p class="text-[11px] sm:text-xs text-slate-500 mb-1">ยอดรวม (บาท)</p>
+                    <p class="text-lg sm:text-2xl font-bold text-alinda-600" id="stat-revenue">0</p>
+                </div>
+                <div class="bg-white/95 rounded-2xl p-3 sm:p-4 border border-alinda-100 shadow-sm">
+                    <p class="text-[11px] sm:text-xs text-slate-500 mb-1">ค่ามือรวม (<span id="stat-comm-pct">30</span>%)</p>
+                    <p class="text-lg sm:text-2xl font-bold text-emerald-600" id="stat-commission">0</p>
+                </div>
+            </section>
+
+            <!-- ปฏิทิน 7 วัน -->
+            <section class="bg-white/95 rounded-2xl p-4 border border-alinda-100 shadow-sm">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                        <i class="fa-regular fa-calendar-days text-alinda-500"></i> ปฏิทิน 7 วัน
+                    </h2>
+                    <input id="custom-date-picker" type="date" onchange="jumpToDate(this.value)"
+                           class="text-xs px-2.5 py-1.5 rounded-lg border border-alinda-200 text-slate-600 focus:outline-none focus:ring-2 focus:ring-alinda-300">
+                </div>
+                <div id="calendar-7-days" class="grid grid-cols-7 gap-1.5 sm:gap-2"></div>
+
+                <!-- ตารางช่วงเวลาที่ว่าง / จองแล้ว (รอบคิวมาตรฐาน) -->
+                <div class="mt-4 pt-3 border-t border-alinda-100">
+                    <div class="flex items-center justify-between mb-2">
+                        <p class="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
+                            <i class="fa-regular fa-clock text-alinda-500"></i>
+                            รอบคิวประจำวัน (10:00 – 19:00 น.)
+                        </p>
+                        <div class="flex items-center gap-2 text-[11px] text-slate-500">
+                            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-100 border border-emerald-400"></span>ว่าง</span>
+                            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-alinda-100 border border-alinda-400"></span>จองแล้ว</span>
+                        </div>
+                    </div>
+                    <div id="time-slots-grid" class="grid grid-cols-4 sm:grid-cols-7 gap-2"></div>
+                </div>
+
+                <!-- ตารางอาจารย์/ช่างที่เข้าประจำวัน (สูงสุด 5 คน/วัน/สาขา) -->
+                <div class="mt-4 pt-3 border-t border-alinda-100">
+                    <div class="flex items-center justify-between mb-2 gap-2">
+                        <p class="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
+                            <i class="fa-solid fa-user-nurse text-alinda-500"></i>
+                            อาจารย์ / ช่างที่เข้าวันนี้
+                        </p>
+                        <span id="daily-staff-count" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-alinda-50 text-alinda-600 border border-alinda-200">0/5 คน</span>
+                    </div>
+                    <div id="daily-staff-list" class="flex flex-wrap gap-2 mb-2.5"></div>
+                    <div class="flex gap-2">
+                        <input id="daily-staff-input" type="text" placeholder="พิมพ์ชื่ออาจารย์/ช่าง (สูงสุด 5 คนต่อวัน)"
+                               onkeydown="if(event.key==='Enter') addDailyStaff()"
+                               class="flex-1 px-3 py-2 rounded-xl border border-alinda-200 text-xs focus:outline-none focus:ring-2 focus:ring-alinda-300 bg-alinda-50/40">
+                        <button onclick="addDailyStaff()" class="px-3.5 py-2 rounded-xl bg-alinda-500 hover:bg-alinda-600 text-white text-xs font-medium transition shrink-0">
+                            <i class="fa-solid fa-plus mr-1"></i>เพิ่ม
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ปุ่มเครื่องมือหลัก -->
+            <section class="flex flex-wrap items-center gap-2">
+                <button onclick="openBookingModal()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-alinda-500 hover:bg-alinda-600 text-white text-sm font-medium shadow-md shadow-alinda-200 transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-plus"></i> เพิ่มคิวใหม่
+                </button>
+                <button onclick="openChatParserModal()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-white hover:bg-alinda-50 text-alinda-600 border border-alinda-200 text-sm font-medium shadow-sm transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> แกะแชทภาษาไทย
+                </button>
+                <button onclick="exportBranchCSV()" class="px-4 py-2.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-600 border border-emerald-200 text-sm font-medium shadow-sm transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-file-csv"></i> <span class="hidden sm:inline">ส่งออก</span> CSV
+                </button>
+            </section>
+
+            <!-- รายการคิวของวันที่เลือก -->
+            <section class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-semibold text-slate-700">
+                        รายการคิววันที่ <span id="selected-date-label" class="text-alinda-600"></span>
+                    </h2>
+                    <span id="daily-queue-badge" class="text-xs px-2.5 py-1 rounded-full bg-alinda-100 text-alinda-700 font-medium">0 คิว</span>
+                </div>
+                <div id="bookings-list" class="space-y-2.5"></div>
+            </section>
+
+            <!-- สไตล์ SeeU: ลูกค้าประจำ & จองซ้ำด่วน -->
+            <section class="bg-white/95 rounded-2xl p-4 border border-alinda-100 shadow-sm space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                        <i class="fa-solid fa-heart text-alinda-500"></i> ลูกค้าประจำ & จองซ้ำด่วน (SeeU Mode)
+                    </h2>
+                    <span class="text-[11px] text-slate-400">ดึงจากประวัติคิวสาขา</span>
+                </div>
+                <div id="crm-customers-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ==================== Modal: เพิ่ม / แก้ไขคิว ==================== -->
+    <div id="booking-modal" class="hidden fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="booking-modal-title" class="text-lg font-bold text-alinda-600">เพิ่มคิวใหม่</h3>
+                <button onclick="closeModal('booking-modal')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <input type="hidden" id="b-id">
+            <div class="space-y-3.5 text-sm">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">สาขา</label>
+                    <select id="b-branch" class="w-full px-3.5 py-2.5 rounded-xl border border-alinda-200 focus:outline-none focus:ring-2 focus:ring-alinda-300 bg-alinda-50/30">
+                        <option value="วิคตอเรีย">วิคตอเรีย</option>
+                        <option value="เสนานิคม">เสนานิคม</option>
+                        <option value="พัทยา">พัทยา</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">วันที่</label>
+                        <input id="b-date" type="date" class="w-full px-3.5 py-2.5 rounded-xl border border-alinda-200 focus:outline-none focus:ring-2 focus:ring-alinda-300 bg-alinda-50/30">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">เวลา (พิมพ์เปลี่ยนได้)</label>
+                        <input id="b-time" type="time" value="10:00" class="w-full px-3.5 py-2.5 rounded-xl border border-alinda-200 focus:outline-none focus:ring-2 focus:ring-alinda-300 bg-alinda-50/30">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อลูกค้า</label>
+                    <input id="b-customer" type="text" placeholder="เช่น คุณแพรว" class="w-full px
